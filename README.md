@@ -1,0 +1,62 @@
+# Garmin Nutrition — OpenClaw Skill
+
+An [OpenClaw](https://openclaw.ai) skill for the Garmin Connect food log: read the day's totals and entries, add Quick Add entries, delete them.
+
+Companion to [garmin-pulse](https://github.com/weirdei/garmin-pulse), which syncs the full daily health picture into markdown. This skill is the write side: it puts food into Garmin.
+
+Food logging is a **Garmin Connect+** feature. Without the subscription there are no meal slots and nothing can be logged.
+
+## Commands
+
+```bash
+# Subscription status, calorie/macro goals, meal slots
+uv run scripts/garmin_nutrition.py status [--date YYYY-MM-DD]
+
+# Day's totals, percent of goal, entries with macros and logId
+uv run scripts/garmin_nutrition.py show [--date YYYY-MM-DD]
+
+# Add an entry (dry-run without --yes)
+uv run scripts/garmin_nutrition.py add \
+  --name "Chicken and rice" --kcal 620 --protein 48 --fat 14 --carbs 70 \
+  --meal lunch [--date YYYY-MM-DD] [--yes]
+
+# Delete an entry (dry-run without --yes)
+uv run scripts/garmin_nutrition.py delete --name "Chicken and rice" [--yes]
+uv run scripts/garmin_nutrition.py delete --log-id <logId> --yes
+```
+
+All output is JSON. Reads are safe; **writes are dry-run by default** and require `--yes`.
+
+## Setup
+
+- Python 3.10+ and [uv](https://docs.astral.sh/uv/)
+- Garmin OAuth tokens in `~/.garminconnect/`
+
+Tokens are shared with any `python-garminconnect` tool. If you don't have them, run the one-time setup from [garmin-pulse](https://github.com/weirdei/garmin-pulse):
+
+```bash
+uv run scripts/sync_garmin.py --setup --email you@example.com
+```
+
+## API notes
+
+The nutrition endpoints are private and undocumented. What this skill uses, verified against a live Connect+ account (August 2026):
+
+| Operation | Call |
+|---|---|
+| Read day | `GET /nutrition-service/food/logs/{date}` (via `get_nutrition_daily_food_log`) |
+| Settings | `GET /nutrition-service/settings/{date}` |
+| Add | `PUT /nutrition-service/food/logs/quickAdd`, body `{mealDate, quickAddItems:[…]}` |
+| Delete | `DELETE /nutrition-service/food/logs/{date}`, body `{"logIds": [id]}` → 204 |
+
+Two things worth knowing if you build on this:
+
+- **Delete takes the date in the path and the ids in the body.** Passing a `logId` in the path returns 404, which makes it look unsupported.
+- **`quickAdd` with `action: "DELETE"` returns HTTP 200 and does nothing.** The success response is meaningless; always re-read the log to confirm what happened. This skill does that after every write.
+- There is no update operation. Correcting an entry means delete + add.
+
+Meal slots (`BREAKFAST`, `LUNCH`, `DINNER`) have time windows and reject entries timestamped outside them with HTTP 400; `SNACKS` is unbounded. The skill picks the slot from `--meal` and snaps the timestamp into that slot's window, so backfilling a previous day works.
+
+## License
+
+MIT
