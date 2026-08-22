@@ -1,12 +1,21 @@
 # Garmin Nutrition — OpenClaw Skill
 
-An [OpenClaw](https://openclaw.ai) skill for the Garmin Connect food log: read the day's totals and entries, add Quick Add entries, delete them.
+Low-friction food tracking for an AI agent: a **pattern cache** of the user's usual meals, a **local-first journal**, and Garmin Connect Nutrition as a sync target.
 
-Companion to [garmin-pulse](https://github.com/weirdei/garmin-pulse), which syncs the full daily health picture into markdown. This skill is the write side: it puts food into Garmin.
+People eat a limited repertoire. Cache a dish once (ingredients + amounts) or photograph a product label once (per-100g + package size), and from then on "ate my usual salad, double oil" logs a meal with real numbers — the agent translates words into deltas, the script does the arithmetic deterministically:
 
-Food logging is a **Garmin Connect+** feature. Without the subscription there are no meal slots and nothing can be logged.
+```bash
+uv run scripts/garmin_nutrition.py log салат --mult масло=2 --meal dinner --yes
+uv run scripts/garmin_nutrition.py log лейз --qty пачка --meal snack --yes
+```
 
-## Commands
+Corrections go through `--supersede`: the old journal event is kept as history and its Garmin entry is deleted automatically. Day summaries (`day`) come from the local journal, no network.
+
+Companion to [garmin-pulse](https://github.com/weirdei/garmin-pulse), which syncs the full daily health picture into markdown. The Garmin sink needs a **Connect+** subscription; the cache and journal work without it (`--no-garmin`).
+
+Data lives outside the skill install dir (`~/.local/share/nutrition/` by default; `~/.config/nutrition/config.json` can set `data_dir` and a late-night `day_cutoff`). See SKILL.md for the pattern schema, the delta language, and the agent behavior rules (zero-or-one question per food event).
+
+## Direct Garmin commands
 
 ```bash
 # Subscription status, calorie/macro goals, meal slots
