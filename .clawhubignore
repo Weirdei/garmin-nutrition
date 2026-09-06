@@ -1,2 +1,5 @@
 .claude/
+.agents/
 docs/
+AGENTS.md
+CLAUDE.md

@@ -1,8 +1,8 @@
 ---
 name: garmin-nutrition
-version: 1.1.0
+version: 1.1.1
 homepage: https://github.com/weirdei/garmin-nutrition
-description: Low-friction food tracking - a pattern cache of the user's usual meals, a local-first journal, and Garmin Connect Nutrition as a sync target. Log "my usual salad, double oil" in one message. Requires Garmin Connect+ for the Garmin sink.
+description: Low-friction food tracking - a pattern cache of the user's usual meals, a local-first journal, and Garmin Connect Nutrition as a sync target. Log "my usual salad, double oil" in one message. Logged meals are uploaded to the user's Garmin Connect account (Garmin cloud) unless `--no-garmin`. Requires Garmin Connect+ for the Garmin sink.
 metadata: {"openclaw":{"emoji":"🍽️","requires":{"bins":["uv"]},"install":[{"id":"uv","kind":"brew","formula":"uv","bins":["uv"],"label":"Install uv via Homebrew"}]}}
 ---
 
@@ -11,6 +11,15 @@ metadata: {"openclaw":{"emoji":"🍽️","requires":{"bins":["uv"]},"install":[{
 Track what the user eats with minimal friction. The core idea: people eat a limited repertoire. Cache it once, then a short message ("ate my usual salad, double oil") is enough to log a meal with real numbers.
 
 All data is local-first: the journal is the source of truth, Garmin Connect is a sink. The Garmin sink needs a Connect+ subscription; the cache and journal work without it (use `--no-garmin`).
+
+**Privacy:** without `--no-garmin`, every meal you log with `--yes` (name, calories, macros, meal slot, timestamp) is uploaded to the user's Garmin Connect account, i.e. to Garmin's cloud under Garmin's privacy policy. Nutrition data is health data; make sure the user knows it leaves the machine. For a strictly local journal, use `--no-garmin` on every `log` call.
+
+## What this skill touches
+
+- **Local files, read/write:** the pattern cache and journal in the data dir (`~/.local/share/nutrition/` by default; see Storage). Read-only: `~/.config/nutrition/config.json`.
+- **Environment:** reads `NUTRITION_DATA_DIR`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`. No secrets are read from the environment.
+- **Credentials:** the user's Garmin OAuth tokens in `~/.garminconnect/`, read-only. They are created once by the user (see README, Setup); the skill never asks for or stores a password.
+- **Network:** Garmin Connect only, and only for `status`, `show`, `delete`, and `log` without `--no-garmin`. `pattern *` and `day` never touch the network.
 
 ## The one rule that matters
 
@@ -110,7 +119,9 @@ Before `--yes`, show the user one compact line: name, kcal, macros, meal. Correc
 
 ## Direct Garmin commands
 
-`status` (subscription, goals, meal slots), `show` (Garmin's own log for a day), `delete` (by `--name` or `--log-id`, dry-run without `--yes`). Reads are safe to run without asking.
+`status` (subscription, goals, meal slots), `show` (Garmin's own log for a day), `delete` (by `--name` or `--log-id`, dry-run without `--yes`).
+
+`status` and `show` are read-only: they use the user's own cached token and change nothing, so run them when the user's request needs the data (e.g. "what did I eat today according to Garmin"). Do not poll Garmin on your own initiative. `delete` changes the user's Garmin log: show the dry-run output and get an explicit go-ahead before adding `--yes`.
 
 ## Garmin API notes
 

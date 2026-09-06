@@ -34,7 +34,9 @@ uv run scripts/garmin_nutrition.py delete --name "Chicken and rice" [--yes]
 uv run scripts/garmin_nutrition.py delete --log-id <logId> --yes
 ```
 
-All output is JSON. Reads are safe; **writes are dry-run by default** and require `--yes`.
+All output is JSON. `status` and `show` are read-only; **writes are dry-run by default** and require `--yes`.
+
+**Privacy:** meals logged without `--no-garmin` are uploaded to your Garmin Connect account (Garmin's cloud). The journal and pattern cache stay local either way.
 
 ## Setup
 
