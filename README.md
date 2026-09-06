@@ -42,6 +42,7 @@ All output is JSON. `status` and `show` are read-only; **writes are dry-run by d
 
 - Python 3.10+ and [uv](https://docs.astral.sh/uv/)
 - Garmin OAuth tokens in `~/.garminconnect/`
+- `garminconnect` is pinned to an exact version in the script header (it handles the OAuth tokens); bump it deliberately and re-test against a live account
 
 Tokens are shared with any `python-garminconnect` tool. If you don't have them, run the one-time setup from [garmin-pulse](https://github.com/weirdei/garmin-pulse):
 

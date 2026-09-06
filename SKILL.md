@@ -1,8 +1,8 @@
 ---
 name: garmin-nutrition
-version: 1.1.1
+version: 1.1.2
 homepage: https://github.com/weirdei/garmin-nutrition
-description: Low-friction food tracking - a pattern cache of the user's usual meals, a local-first journal, and Garmin Connect Nutrition as a sync target. Log "my usual salad, double oil" in one message. Logged meals are uploaded to the user's Garmin Connect account (Garmin cloud) unless `--no-garmin`. Requires Garmin Connect+ for the Garmin sink.
+description: Low-friction food tracking - a pattern cache of the user's usual meals, a local-first journal, and Garmin Connect Nutrition as a sync target. Log "my usual salad, double oil" in one message. Logged meals are uploaded to the user's Garmin Connect account (Garmin cloud) unless `--no-garmin`; the skill can also read and delete entries in the user's Garmin food log. Requires Garmin Connect+ for the Garmin sink.
 metadata: {"openclaw":{"emoji":"🍽️","requires":{"bins":["uv"]},"install":[{"id":"uv","kind":"brew","formula":"uv","bins":["uv"],"label":"Install uv via Homebrew"}]}}
 ---
 
@@ -20,6 +20,8 @@ All data is local-first: the journal is the source of truth, Garmin Connect is a
 - **Environment:** reads `NUTRITION_DATA_DIR`, `XDG_CONFIG_HOME`, `XDG_DATA_HOME`. No secrets are read from the environment.
 - **Credentials:** the user's Garmin OAuth tokens in `~/.garminconnect/`, read-only. They are created once by the user (see README, Setup); the skill never asks for or stores a password.
 - **Network:** Garmin Connect only, and only for `status`, `show`, `delete`, and `log` without `--no-garmin`. `pattern *` and `day` never touch the network.
+- **Input validation:** every `--date` must be a real calendar date in `YYYY-MM-DD` form; it becomes a journal file name and a Garmin URL segment, so anything else is rejected.
+- **Dependency:** the Garmin client library is pinned to an exact version in the script header (it handles the OAuth tokens); it only changes with a new skill release.
 
 ## The one rule that matters
 

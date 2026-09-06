@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["garminconnect>=0.2.38"]
+# dependencies = ["garminconnect==0.3.11"]
 # ///
 """Food tracking with a local-first journal, a pattern cache, and Garmin Connect
 Nutrition as a sync target.
@@ -13,6 +13,11 @@ Garmin food logging is a Connect+ feature. The write path uses Garmin's
 private Quick Add endpoint; deletion uses DELETE /food/logs/{date} with
 {"logIds": [...]} — the quickAdd action=DELETE form returns 200 and does
 nothing, so it is never used here.
+
+garminconnect is pinned to an exact version on purpose: it handles the user's
+Garmin OAuth tokens, so the reviewed dependency must not drift under `uv run`
+(ClawHub supply-chain check, 2026-09). Bump it deliberately: update the pin,
+re-run `status`/`show`/`log --yes` against a live account, republish.
 """
 
 import argparse
@@ -89,8 +94,46 @@ def food_day() -> str:
     return now.date().isoformat()
 
 
+DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def parse_day(value: str) -> str:
+    """Validate a calendar date and return it as canonical YYYY-MM-DD.
+
+    Dates become journal file names and Garmin URL path segments, so anything
+    that is not a plain calendar date is rejected (no separators, no traversal).
+    """
+    text = str(value).strip()
+    if not DAY_RE.fullmatch(text):
+        raise ValueError(f"date must be YYYY-MM-DD, got {value!r}")
+    return date.fromisoformat(text).isoformat()
+
+
+def iso_day(value: str) -> str:
+    """argparse type for --date."""
+    try:
+        return parse_day(value)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from e
+
+
+LOG_ID_RE = re.compile(r"[0-9A-Za-z-]{1,64}")
+
+
+def log_id_arg(value: str) -> str:
+    """argparse type for --log-id: Garmin log ids are opaque hex strings; nothing else is sent."""
+    text = str(value).strip()
+    if not LOG_ID_RE.fullmatch(text):
+        raise argparse.ArgumentTypeError(f"log id must be alphanumeric, got {value!r}")
+    return text
+
+
+def journal_path(day: str, ext: str) -> Path:
+    return JOURNAL_DIR / f"{parse_day(day)}.{ext}"
+
+
 def load_day(day: str) -> dict:
-    path = JOURNAL_DIR / f"{day}.json"
+    path = journal_path(day, "json")
     try:
         return json.loads(path.read_text())
     except (OSError, ValueError):
@@ -99,8 +142,8 @@ def load_day(day: str) -> dict:
 
 def save_day(day_data: dict) -> None:
     JOURNAL_DIR.mkdir(parents=True, exist_ok=True)
-    day = day_data["date"]
-    (JOURNAL_DIR / f"{day}.json").write_text(json.dumps(day_data, ensure_ascii=False, indent=2) + "\n")
+    day = parse_day(day_data["date"])
+    journal_path(day, "json").write_text(json.dumps(day_data, ensure_ascii=False, indent=2) + "\n")
     lines = [
         f"# Nutrition — {day}",
         "",
@@ -117,7 +160,7 @@ def save_day(day_data: dict) -> None:
     active = [e for e in day_data["events"] if e.get("status") == "active"]
     totals = day_totals(active)
     lines += ["", f"**Total: {totals['kcal']} kcal | P {totals['p']} | F {totals['f']} | C {totals['c']}**", ""]
-    (JOURNAL_DIR / f"{day}.md").write_text("\n".join(lines))
+    journal_path(day, "md").write_text("\n".join(lines))
 
 
 def next_event_id(day_data: dict) -> str:
@@ -765,18 +808,18 @@ def main() -> None:
     today = date.today().isoformat()
 
     p_status = sub.add_parser("status", help="Garmin nutrition status, goals and meal slots")
-    p_status.add_argument("--date", default=today)
+    p_status.add_argument("--date", type=iso_day, default=today)
     p_status.set_defaults(func=cmd_status)
 
     p_show = sub.add_parser("show", help="Garmin food log for a day")
-    p_show.add_argument("--date", default=today)
+    p_show.add_argument("--date", type=iso_day, default=today)
     p_show.set_defaults(func=cmd_show)
 
     p_del = sub.add_parser("delete", help="Delete a Garmin entry (dry-run unless --yes)")
     group = p_del.add_mutually_exclusive_group(required=True)
     group.add_argument("--name")
-    group.add_argument("--log-id")
-    p_del.add_argument("--date", default=today)
+    group.add_argument("--log-id", type=log_id_arg)
+    p_del.add_argument("--date", type=iso_day, default=today)
     p_del.add_argument("--all", action="store_true")
     p_del.add_argument("--yes", action="store_true")
     p_del.set_defaults(func=cmd_delete)
@@ -798,7 +841,7 @@ def main() -> None:
     p_log.add_argument("pattern", help="Pattern name/alias, or 'adhoc'")
     p_log.add_argument("--name", help="Display name (defaults to pattern name; required for adhoc)")
     p_log.add_argument("--meal", help="breakfast | lunch | dinner | snack")
-    p_log.add_argument("--date", help="Food date (default: today respecting day_cutoff)")
+    p_log.add_argument("--date", type=iso_day, help="Food date YYYY-MM-DD (default: today respecting day_cutoff)")
     p_log.add_argument("--qty", help="Product portion: named ('пачка') or grams ('40g')")
     p_log.add_argument("--mult", action="append", help="Scale ingredient: масло=2")
     p_log.add_argument("--without", action="append", help="Drop ingredient")
@@ -817,7 +860,7 @@ def main() -> None:
     p_log.set_defaults(func=cmd_log)
 
     p_day = sub.add_parser("day", help="Journal totals and events for a day")
-    p_day.add_argument("--date")
+    p_day.add_argument("--date", type=iso_day)
     p_day.set_defaults(func=cmd_day)
 
     args = parser.parse_args()
